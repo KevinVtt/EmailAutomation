@@ -19,6 +19,16 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(404).body(error(e));
     }
 
+    @ExceptionHandler(AccountAccessException.class)
+    public ResponseEntity<Map<String, String>> handleForbidden(AccountAccessException e) {
+        return ResponseEntity.status(403).body(error(e));
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<Map<String, String>> handleConflict(ConflictException e) {
+        return ResponseEntity.status(409).body(error(e));
+    }
+
     @ExceptionHandler({IllegalArgumentException.class, DateTimeParseException.class})
     public ResponseEntity<Map<String, String>> handleBadRequest(Exception e) {
         return ResponseEntity.badRequest().body(error(e));

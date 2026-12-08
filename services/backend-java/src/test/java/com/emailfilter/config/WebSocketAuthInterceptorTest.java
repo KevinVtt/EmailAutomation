@@ -1,21 +1,28 @@
 package com.emailfilter.config;
 
 import com.emailfilter.security.JwtTokenProvider;
+import com.emailfilter.security.UserDetailsServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class WebSocketAuthInterceptorTest {
 
     private JwtTokenProvider tokenProvider;
+    private UserDetailsServiceImpl userDetailsService;
     private WebSocketAuthInterceptor interceptor;
 
     @BeforeEach
@@ -25,7 +32,8 @@ class WebSocketAuthInterceptorTest {
                 900000L,
                 604800000L
         );
-        interceptor = new WebSocketAuthInterceptor(tokenProvider);
+        userDetailsService = mock(UserDetailsServiceImpl.class);
+        interceptor = new WebSocketAuthInterceptor(tokenProvider, userDetailsService);
         SecurityContextHolder.clearContext();
     }
 
@@ -52,6 +60,9 @@ class WebSocketAuthInterceptorTest {
     void preSend_connectWithValidAccessToken_acceptsConnection() {
         var userId = UUID.randomUUID();
         var token = tokenProvider.generateAccessToken(userId, "test@example.com");
+        when(userDetailsService.loadUserById(userId)).thenReturn(
+                new org.springframework.security.core.userdetails.User(
+                        userId.toString(), "", List.of(new SimpleGrantedAuthority("ROLE_USER"))));
         var message = connectMessage("Bearer " + token, null);
 
         var result = interceptor.preSend(message, null);
@@ -79,7 +90,11 @@ class WebSocketAuthInterceptorTest {
 
     @Test
     void preSend_connectWithAccessTokenNativeHeader_acceptsConnection() {
-        var token = tokenProvider.generateAccessToken(UUID.randomUUID(), "test@example.com");
+        var userId = UUID.randomUUID();
+        var token = tokenProvider.generateAccessToken(userId, "test@example.com");
+        when(userDetailsService.loadUserById(userId)).thenReturn(
+                new org.springframework.security.core.userdetails.User(
+                        userId.toString(), "", List.of(new SimpleGrantedAuthority("ROLE_USER"))));
         var message = connectMessage(null, token);
 
         var result = interceptor.preSend(message, null);
@@ -87,6 +102,17 @@ class WebSocketAuthInterceptorTest {
         assertNotNull(result);
         var accessor = StompHeaderAccessor.wrap(result);
         assertNotNull(accessor.getUser());
+    }
+
+    @Test
+    void preSend_deactivatedAccount_rejectsConnection() {
+        var userId = UUID.randomUUID();
+        var token = tokenProvider.generateAccessToken(userId, "test@example.com");
+        when(userDetailsService.loadUserById(userId))
+                .thenThrow(new UsernameNotFoundException("Cuenta sin acceso"));
+        var message = connectMessage("Bearer " + token, null);
+
+        assertNull(interceptor.preSend(message, null));
     }
 
     @Test

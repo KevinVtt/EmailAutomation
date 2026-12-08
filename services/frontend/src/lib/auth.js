@@ -27,6 +27,8 @@ export function storeAuth(authResponse, provider) {
     name: authResponse.name,
     avatarUrl: authResponse.avatarUrl,
     provider,
+    role: authResponse.role || 'USER',
+    isSuperAdmin: Boolean(authResponse.isSuperAdmin),
   }));
 }
 

@@ -12,6 +12,15 @@ const mockAuthContext = (loginMock) => ({
   logout: () => {},
 });
 
+function jsonResponse(data) {
+  return {
+    ok: true,
+    status: 200,
+    headers: new Headers({ 'content-type': 'application/json' }),
+    text: () => Promise.resolve(JSON.stringify(data)),
+  };
+}
+
 function renderLogin(loginMock = vi.fn()) {
   return render(
     <AuthContext.Provider value={mockAuthContext(loginMock)}>
@@ -39,11 +48,9 @@ describe('OAuth flow provider persistence', () => {
   beforeEach(() => {
     sessionStorage.clear();
     localStorage.clear();
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      headers: new Headers({ 'content-type': 'application/json' }),
-      text: () => Promise.resolve(JSON.stringify({ authUrl: AUTH_URL })),
+    global.fetch = vi.fn().mockImplementation(async (url) => {
+      if (String(url).includes('/api/auth/access-status')) return jsonResponse({ status: 'APPROVED' });
+      return jsonResponse({ authUrl: AUTH_URL });
     });
     Object.defineProperty(window, 'location', {
       value: { href: '' },
@@ -61,12 +68,15 @@ describe('OAuth flow provider persistence', () => {
     it('saves google and the OAuth state to sessionStorage before redirecting', async () => {
       renderLogin();
 
-      const googleBtn = screen.getByText(/Continuar con Google/i).closest('button');
-      fireEvent.click(googleBtn);
+      fireEvent.change(screen.getByLabelText('Email de Google'), { target: { value: 'test@example.com' } });
+      fireEvent.click(screen.getByText('Continuar'));
+      await screen.findByText(/Continuar con Google/i);
+      fireEvent.click(screen.getByText(/Continuar con Google/i).closest('button'));
 
       await waitFor(() => {
-        expect(window.location.href).toBe(AUTH_URL);
+        expect(window.location.href).toContain('state=csrf-state-123');
       });
+      expect(window.location.href).toContain('login_hint=test%40example.com');
       expect(sessionStorage.getItem('oauthProvider')).toBe('google');
       expect(sessionStorage.getItem('oauthState')).toBe('csrf-state-123');
     });

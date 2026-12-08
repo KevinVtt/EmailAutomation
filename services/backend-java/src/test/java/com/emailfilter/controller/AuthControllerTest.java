@@ -2,13 +2,17 @@ package com.emailfilter.controller;
 
 import com.emailfilter.config.CorsConfig;
 import com.emailfilter.config.SecurityConfig;
+import com.emailfilter.dto.AccessStatusResponse;
 import com.emailfilter.dto.AuthResponse;
+import com.emailfilter.exception.AccountAccessException;
 import com.emailfilter.model.User;
 import com.emailfilter.repository.OAuthTokenRepository;
 import com.emailfilter.security.JwtTokenProvider;
 import com.emailfilter.security.TokenCryptoService;
 import com.emailfilter.security.UserDetailsServiceImpl;
+import com.emailfilter.service.AuthRateLimiter;
 import com.emailfilter.service.AuthService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -33,6 +37,8 @@ import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -61,6 +67,9 @@ class AuthControllerTest {
     private AuthService authService;
 
     @MockBean
+    private AuthRateLimiter rateLimiter;
+
+    @MockBean
     private OAuthTokenRepository oauthTokenRepository;
 
     @MockBean
@@ -74,6 +83,11 @@ class AuthControllerTest {
 
     @MockBean
     private RestTemplate restTemplate;
+
+    @BeforeEach
+    void allowAuthAttempts() {
+        when(rateLimiter.allow(anyString(), anyInt(), anyLong())).thenReturn(true);
+    }
 
     private String issueState(String provider) throws Exception {
         var result = mockMvc.perform(get("/api/auth/oauth2/" + provider)).andReturn();
@@ -457,5 +471,80 @@ class AuthControllerTest {
                         .content(body))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").exists());
+    }
+
+    @Test
+    void loginSuperadmin_validCredentials_returnsTokens() throws Exception {
+        when(authService.loginSuperadmin("aura@admin.com", "admin")).thenReturn(
+                AuthResponse.builder()
+                        .userId(UUID.randomUUID())
+                        .email("aura@admin.com")
+                        .name("Superadmin")
+                        .accessToken("token")
+                        .refreshToken("refresh")
+                        .role("ADMIN")
+                        .isSuperAdmin(true)
+                        .build());
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"aura@admin.com\",\"password\":\"admin\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("token"))
+                .andExpect(jsonPath("$.isSuperAdmin").value(true));
+    }
+
+    @Test
+    void loginSuperadmin_badCredentials_returns401WithMessage() throws Exception {
+        when(authService.loginSuperadmin(anyString(), anyString()))
+                .thenThrow(new AccountAccessException("Credenciales inválidas."));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"aura@admin.com\",\"password\":\"mala\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Credenciales inválidas."));
+    }
+
+    @Test
+    void loginSuperadmin_rateLimited_returns429() throws Exception {
+        when(rateLimiter.allow(anyString(), anyInt(), anyLong())).thenReturn(false);
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"aura@admin.com\",\"password\":\"admin\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error", containsString("Demasiados")));
+    }
+
+    @Test
+    void accessStatus_returnsStatus() throws Exception {
+        when(authService.accessStatus("test@example.com"))
+                .thenReturn(new AccessStatusResponse("APPROVED"));
+
+        mockMvc.perform(get("/api/auth/access-status").param("email", "test@example.com"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"));
+    }
+
+    @Test
+    void requestAccess_returnsPending() throws Exception {
+        mockMvc.perform(post("/api/auth/request-access")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"nuevo@example.com\",\"name\":\"Nuevo\",\"message\":\"Necesito acceso\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING"));
+    }
+
+    @Test
+    void requestAccess_invalidEmail_returns400() throws Exception {
+        org.mockito.Mockito.doThrow(new IllegalArgumentException("Ingresá un email válido."))
+                .when(authService).requestAccess(anyString(), any(), anyString());
+
+        mockMvc.perform(post("/api/auth/request-access")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"mal\",\"message\":\"Necesito acceso\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Ingresá un email válido."));
     }
 }
