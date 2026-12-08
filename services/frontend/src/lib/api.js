@@ -68,10 +68,11 @@ async function request(endpoint, options = {}) {
     clearTimeout(timeoutId);
   }
 
-  // Un 401 del callback es un state o código inválido, no una sesión vencida.
-  const isCallback = endpoint.startsWith('/api/auth/callback/');
+  // Un 401 del callback es un state o código inválido, y el del login local son
+  // credenciales incorrectas: en ninguno de los dos casos hay que cerrar la sesión.
+  const isAuthEndpoint = endpoint.startsWith('/api/auth/callback/') || endpoint === '/api/auth/login';
 
-  if (response.status === 401 && endpoint !== '/api/auth/refresh' && !isCallback) {
+  if (response.status === 401 && endpoint !== '/api/auth/refresh' && !isAuthEndpoint) {
     const newToken = await refreshToken();
     if (newToken) {
       headers['Authorization'] = `Bearer ${newToken}`;
@@ -82,7 +83,7 @@ async function request(endpoint, options = {}) {
     }
   }
 
-  if (response.status === 401 && !isCallback) {
+  if (response.status === 401 && !isAuthEndpoint) {
     clearAuth();
     window.dispatchEvent(new CustomEvent('auth:unauthorized'));
     window.history.pushState({}, '', '/login');
@@ -130,6 +131,18 @@ export const api = {
       request(`/api/auth/callback/${provider}`, {
         method: 'POST',
         body: JSON.stringify({ authorizationCode: code, provider, state }),
+      }),
+    login: (email, password) =>
+      request('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      }),
+    accessStatus: (email) =>
+      request(`/api/auth/access-status?email=${encodeURIComponent(email)}`),
+    requestAccess: (email, name, message) =>
+      request('/api/auth/request-access', {
+        method: 'POST',
+        body: JSON.stringify({ email, name, message }),
       }),
   },
   emails: {
@@ -208,6 +221,18 @@ export const api = {
       request('/api/emails/compose/draft', {
         method: 'POST',
         body: JSON.stringify({ instruction, subject, tone }),
+      }),
+  },
+  admin: {
+    list: () => request('/api/admin/users'),
+    approve: (id) => request(`/api/admin/users/${id}/approve`, { method: 'PATCH' }),
+    reject: (id) => request(`/api/admin/users/${id}/reject`, { method: 'PATCH' }),
+    activate: (id) => request(`/api/admin/users/${id}/activate`, { method: 'PATCH' }),
+    deactivate: (id) => request(`/api/admin/users/${id}/deactivate`, { method: 'PATCH' }),
+    setRole: (id, role) =>
+      request(`/api/admin/users/${id}/role`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role }),
       }),
   },
   contacts: {

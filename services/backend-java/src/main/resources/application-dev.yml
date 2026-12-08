@@ -2,9 +2,20 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
+    properties:
+      hibernate:
+        hbm2ddl:
+          # Sin esto, un ALTER que falla (p. ej. agregar una columna NOT NULL a una tabla
+          # con filas) se loguea como warning y la app arranca con el esquema roto.
+          halt_on_error: true
     show-sql: true
 
 logging:
   level:
     com.emailfilter: DEBUG
     org.springframework.security: DEBUG
+
+app:
+  # Credenciales de prueba SOLO para el perfil dev. En prod van por env.
+  superadmin-email: ${SUPERADMIN_EMAIL:aura@admin.com}
+  superadmin-password: ${SUPERADMIN_PASSWORD:admin}

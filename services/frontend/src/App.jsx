@@ -16,6 +16,7 @@ const Settings = lazy(() => import('./pages/Settings'));
 const Contacts = lazy(() => import('./pages/Contacts'));
 const Trash = lazy(() => import('./pages/Trash'));
 const Important = lazy(() => import('./pages/Important'));
+const AdminPanel = lazy(() => import('./pages/AdminPanel'));
 
 function PageFallback() {
   return (
@@ -31,6 +32,11 @@ function ProtectedRoute({ children }) {
     return <PageFallback />;
   }
   return user ? children : <Navigate to="/login" replace />;
+}
+
+function AdminRoute({ children }) {
+  const { user } = useAuth();
+  return user?.role === 'ADMIN' ? children : <Navigate to="/" replace />;
 }
 
 export default function App() {
@@ -56,6 +62,7 @@ export default function App() {
           <Route path="contacts" element={<Contacts />} />
           <Route path="trash" element={<Trash />} />
           <Route path="important" element={<Important />} />
+          <Route path="admin" element={<AdminRoute><AdminPanel /></AdminRoute>} />
           <Route path="settings" element={<Settings />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

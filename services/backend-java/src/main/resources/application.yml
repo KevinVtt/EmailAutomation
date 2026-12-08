@@ -17,6 +17,33 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
+  mail:
+    # Sin MAIL_HOST la app arranca igual; AccountMailService solo loguea un warning.
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+app:
+  # Vacío = nadie es superadmin hasta setear SUPERADMIN_EMAIL.
+  # Los valores de prueba (aura@admin.com/admin) viven en application-dev.yml.
+  superadmin-email: ${SUPERADMIN_EMAIL:}
+  superadmin-password: ${SUPERADMIN_PASSWORD:}
+  mail:
+    from: ${MAIL_FROM:}
+
+# El mail es opcional: sin MAIL_HOST no hay servidor SMTP y el health check de mail
+# marcaba la app como DOWN aunque la base estuviera bien.
+management:
+  health:
+    mail:
+      enabled: false
 
 jwt:
   secret: ${JWT_SECRET}

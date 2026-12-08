@@ -17,8 +17,7 @@ export function AuthProvider({ children }) {
     setLoading(false);
   }, []);
 
-  const login = useCallback(async (provider, authorizationCode, state) => {
-    const response = await api.auth.callback(provider, authorizationCode, state);
+  const applySession = useCallback((response, provider) => {
     storeAuth(response, provider);
     setUser({
       id: response.userId,
@@ -26,9 +25,23 @@ export function AuthProvider({ children }) {
       name: response.name,
       avatarUrl: response.avatarUrl,
       provider,
+      role: response.role || 'USER',
+      isSuperAdmin: Boolean(response.isSuperAdmin),
     });
-    return response;
   }, []);
+
+  const login = useCallback(async (provider, authorizationCode, state) => {
+    const response = await api.auth.callback(provider, authorizationCode, state);
+    applySession(response, provider);
+    return response;
+  }, [applySession]);
+
+  // El superadmin entra sin OAuth: provider vacío para que no se dispare un sync de correo.
+  const loginWithPassword = useCallback(async (email, password) => {
+    const response = await api.auth.login(email, password);
+    applySession(response, '');
+    return response;
+  }, [applySession]);
 
   const logout = useCallback(() => {
     clearAuth();
@@ -43,7 +56,7 @@ export function AuthProvider({ children }) {
   }, [logout]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, loginWithPassword, logout }}>
       {children}
     </AuthContext.Provider>
   );

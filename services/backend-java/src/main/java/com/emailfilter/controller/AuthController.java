@@ -1,12 +1,17 @@
 package com.emailfilter.controller;
 
+import com.emailfilter.dto.AccessRequestDto;
+import com.emailfilter.dto.AccessStatusResponse;
 import com.emailfilter.dto.AuthRequest;
 import com.emailfilter.dto.AuthResponse;
+import com.emailfilter.exception.AccountAccessException;
 import com.emailfilter.model.OAuthToken;
 import com.emailfilter.model.User;
 import com.emailfilter.repository.OAuthTokenRepository;
 import com.emailfilter.security.TokenCryptoService;
+import com.emailfilter.service.AuthRateLimiter;
 import com.emailfilter.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +36,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class AuthController {
 
     private final AuthService authService;
+    private final AuthRateLimiter rateLimiter;
     private final OAuthTokenRepository oauthTokenRepository;
     private final TokenCryptoService tokenCryptoService;
     private final RestTemplate restTemplate;
@@ -39,6 +45,8 @@ public class AuthController {
     // un store compartido o un state firmado.
     private final Map<String, Instant> pendingStates = new ConcurrentHashMap<>();
     private static final Duration STATE_TTL = Duration.ofMinutes(10);
+    private static final int AUTH_MAX_ATTEMPTS = 5;
+    private static final long AUTH_WINDOW_MS = 15 * 60 * 1000L;
 
     @Value("${google.client-id}")
     private String googleClientId;
@@ -100,6 +108,52 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("authUrl", authUrl));
     }
 
+    @PostMapping("/login")
+    public ResponseEntity<?> loginSuperadmin(@RequestBody(required = false) Map<String, String> body,
+                                             HttpServletRequest request) {
+        if (!rateLimiter.allow("login:" + clientIp(request), AUTH_MAX_ATTEMPTS, AUTH_WINDOW_MS)) {
+            return tooManyRequests();
+        }
+        try {
+            var response = authService.loginSuperadmin(
+                    body == null ? null : body.get("email"),
+                    body == null ? null : body.get("password"));
+            return ResponseEntity.ok(response);
+        } catch (AccountAccessException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/access-status")
+    public ResponseEntity<AccessStatusResponse> accessStatus(@RequestParam String email) {
+        return ResponseEntity.ok(authService.accessStatus(email));
+    }
+
+    @PostMapping("/request-access")
+    public ResponseEntity<?> requestAccess(@RequestBody(required = false) AccessRequestDto request,
+                                           HttpServletRequest httpRequest) {
+        if (!rateLimiter.allow("request:" + clientIp(httpRequest), AUTH_MAX_ATTEMPTS, AUTH_WINDOW_MS)) {
+            return tooManyRequests();
+        }
+        if (request == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Datos incompletos."));
+        }
+        authService.requestAccess(request.email(), request.name(), request.message());
+        return ResponseEntity.ok(Map.of("status", "PENDING"));
+    }
+
+    private ResponseEntity<Map<String, String>> tooManyRequests() {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(Map.of("error", "Demasiados intentos. Probá de nuevo en unos minutos."));
+    }
+
+    private String clientIp(HttpServletRequest request) {
+        var forwarded = request.getHeader("X-Forwarded-For");
+        return forwarded == null || forwarded.isBlank()
+                ? request.getRemoteAddr()
+                : forwarded.split(",")[0].trim();
+    }
+
     @PostMapping("/callback/{provider}")
     public ResponseEntity<?> handleCallback(
             @PathVariable String provider,
@@ -137,6 +191,9 @@ public class AuthController {
             log.info("OAuth token saved successfully");
 
             return ResponseEntity.ok(response);
+        } catch (AccountAccessException e) {
+            log.info("OAuth access denied for provider={}: {}", provider, e.getMessage());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
             log.error("OAuth callback failed for provider={}", provider, e);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)

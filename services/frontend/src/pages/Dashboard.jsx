@@ -3,6 +3,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { api } from '../lib/api';
 import { LoadingState, ErrorState } from '../components/states';
+import { formatEta } from '../lib/syncEta';
 import { format } from 'date-fns';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -53,16 +54,6 @@ function BarChart({ data }) {
       ))}
     </div>
   );
-}
-
-// Tiempo restante legible a partir de minutos (null = todavía no hay datos para estimar).
-function formatEta(minutes) {
-  if (minutes == null) return null;
-  if (minutes < 1) return 'menos de 1 min';
-  if (minutes < 60) return `~${minutes} min`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return m ? `~${h} h ${m} min` : `~${h} h`;
 }
 
 // Traduce el mensaje técnico del backend (sync_error:...) a algo que se entienda.
@@ -437,7 +428,7 @@ export default function Dashboard() {
   useEffect(() => {
     if (autoSyncedRef.current) return;
     const alreadySynced = sessionStorage.getItem('autoSynced');
-    if (!alreadySynced && user) {
+    if (!alreadySynced && user?.provider) {
       sessionStorage.setItem('autoSynced', 'true');
       autoSyncedRef.current = true;
       const provider = user.provider;
