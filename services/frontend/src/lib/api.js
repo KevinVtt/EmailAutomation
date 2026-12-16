@@ -1,18 +1,18 @@
-import { clearAuth } from './auth';
+import { clearAuth, getAccessToken, getRefreshToken, setTokens } from './auth';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
 let refreshPromise = null;
 
 function getToken() {
-  return localStorage.getItem('accessToken');
+  return getAccessToken();
 }
 
 async function refreshToken() {
   if (refreshPromise) return refreshPromise;
 
   refreshPromise = (async () => {
-    const refreshToken = localStorage.getItem('refreshToken');
+    const refreshToken = getRefreshToken();
     if (!refreshToken) return null;
 
     try {
@@ -23,8 +23,7 @@ async function refreshToken() {
       });
       if (!res.ok) return null;
       const data = await res.json();
-      localStorage.setItem('accessToken', data.accessToken);
-      localStorage.setItem('refreshToken', data.refreshToken);
+      setTokens(data.accessToken, data.refreshToken);
       return data.accessToken;
     } catch {
       return null;

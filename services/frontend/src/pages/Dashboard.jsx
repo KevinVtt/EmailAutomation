@@ -7,6 +7,7 @@ import { formatEta } from '../lib/syncEta';
 import { format } from 'date-fns';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { getAccessToken } from '../lib/auth';
 import {
   Mail, MailOpen, Star, ShieldAlert, RefreshCw, Loader2, AlertCircle,
   Check, Clock, Database, ChevronDown, WifiOff, BarChart3,
@@ -417,7 +418,7 @@ export default function Dashboard() {
     }
   }, [finishSync, fetchStats, fetchSummary, fetchPrioritySummary, startSyncPoll]);
 
-  useWebSocket(localStorage.getItem('accessToken'), {
+  useWebSocket(getAccessToken(), {
     onNotifications,
     onConnect: () => setWsError(null),
     onError: () => setWsError('Conexión WebSocket perdida. Reintentando...'),

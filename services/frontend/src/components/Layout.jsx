@@ -13,6 +13,7 @@ import { formatEta, formatEtaSeconds } from '../lib/syncEta';
 import AssistantPanel from './assistant/AssistantPanel';
 import ComposeForm from './assistant/ComposeForm';
 import { ScreenScopeProvider } from '../context/ScreenScopeContext';
+import { getAccessToken } from '../lib/auth';
 
 // Cada cuánto se busca correo nuevo en segundo plano mientras la app está abierta.
 const SYNC_INTERVAL_MS = 120000;
@@ -116,7 +117,7 @@ export default function Layout() {
 
   useEffect(() => { loadCounts(); }, [loadCounts]);
 
-  useWebSocket(localStorage.getItem('accessToken'), {
+  useWebSocket(getAccessToken(), {
     onNotifications: (data) => {
       if (data?.type !== 'notification') return;
       const msg = data.message;

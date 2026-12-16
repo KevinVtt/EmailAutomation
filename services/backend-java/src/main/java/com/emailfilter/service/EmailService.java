@@ -108,7 +108,8 @@ public class EmailService {
     @Value("${email.contacts.sent-max:2000}")
     int contactsSentMax;
 
-    private final Object tokenRefreshLock = new Object();
+    // Un lock por usuario: el refresh de un usuario (llamada HTTP al proveedor) no frena al resto.
+    private final ConcurrentHashMap<UUID, Object> tokenRefreshLocks = new ConcurrentHashMap<>();
 
     private final ConcurrentHashMap<UUID, Boolean> syncingStatus = new ConcurrentHashMap<>();
     // El heartbeat solo se toca entre etapas: un full sync de un buzon grande
@@ -1565,7 +1566,7 @@ public class EmailService {
         && Instant.now().plusSeconds(TOKEN_MARGIN_SECONDS).isAfter(oauthToken.getExpiresAt())) {
             log.info("OAuth token expired for user={}, provider={}. Attempting refresh.", user.getId(), provider);
             // Serializado: dos hilos no pueden refrescar con el mismo refresh token (rotado por el proveedor).
-            synchronized (tokenRefreshLock) {
+            synchronized (tokenRefreshLocks.computeIfAbsent(user.getId(), id -> new Object())) {
                 return refreshStoredToken(oauthTokenRepository.findById(oauthToken.getId()).orElse(oauthToken));
             }
         }

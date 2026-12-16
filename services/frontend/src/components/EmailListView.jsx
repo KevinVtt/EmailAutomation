@@ -4,6 +4,7 @@ import { useWebSocket } from '../hooks/useWebSocket';
 import { api } from '../lib/api';
 import EmailList from './EmailList';
 import EmailDetail from './EmailDetail';
+import { getAccessToken } from '../lib/auth';
 
 /**
  * Shared page for filtered email views (Bandeja de entrada, Destacados, Spam).
@@ -93,7 +94,7 @@ export default function EmailListView({
 
   // Un sync de fondo (o una acción sobre un email) llega por WebSocket: refrescar
   // sin pasar por el estado de loading, que si no la lista parpadea sola.
-  useWebSocket(localStorage.getItem('accessToken'), {
+  useWebSocket(getAccessToken(), {
     onNotifications: (data) => {
       if (data?.type !== 'notification') return;
       if (data.message === 'sync_complete' || data.message === 'emails_changed') {

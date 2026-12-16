@@ -8,7 +8,7 @@ describe('auth lib', () => {
     localStorage.clear();
   });
 
-  it('storeAuth saves auth data to localStorage', () => {
+  it('storeAuth saves auth data for this tab and as last login', () => {
     storeAuth({
       userId: '123',
       email: 'test@example.com',
@@ -18,6 +18,7 @@ describe('auth lib', () => {
       refreshToken: 'refresh-456',
     });
 
+    expect(sessionStorage.getItem('accessToken')).toBe('token-123');
     expect(localStorage.getItem('accessToken')).toBe('token-123');
     expect(localStorage.getItem('refreshToken')).toBe('refresh-456');
     expect(localStorage.getItem('user')).toBeTruthy();

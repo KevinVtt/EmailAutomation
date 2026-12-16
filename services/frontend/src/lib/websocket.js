@@ -1,5 +1,6 @@
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
+import { getAccessToken } from './auth';
 
 const WS_URL = import.meta.env.VITE_WS_URL || '';
 
@@ -52,7 +53,7 @@ export function connectWebSocket(token) {
     // El access token vence solo: en cada intento hay que mandar el vigente o la
     // reconexión queda pegada con uno vencido y el canal muere.
     beforeConnect: () => {
-      const fresh = localStorage.getItem('accessToken');
+      const fresh = getAccessToken();
       if (fresh) {
         client.connectHeaders = { Authorization: `Bearer ${fresh}` };
       }
