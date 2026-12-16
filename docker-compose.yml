@@ -66,23 +66,23 @@ services:
       dockerfile: Dockerfile
     container_name: emailfilter-ai
     restart: unless-stopped
-    # 1g: el modelo de embeddings (fastembed/ONNX) necesita ~500 MB además de Python.
-    mem_limit: 1g
-    mem_reservation: 512m
+    # Embeddings por API (EMBED_PROVIDER=api): sin modelo en memoria, ~100 MB alcanzan.
+    mem_limit: 256m
     cpus: '1.0'
     environment:
-      FASTEMBED_CACHE_PATH: /models
       AI_API_KEY: ${AI_API_KEY}
       AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:?define AI_INTERNAL_TOKEN en .env}
       AI_API_URL: ${AI_API_URL:-https://api.groq.com/openai/v1}
       AI_MODEL: ${AI_MODEL:-openai/gpt-oss-120b}
       AI_PROVIDER: ${AI_PROVIDER:-openai}
+      EMBED_PROVIDER: ${EMBED_PROVIDER:-api}
+      EMBED_API_KEY: ${EMBED_API_KEY:-}
+      EMBED_API_URL: ${EMBED_API_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+      EMBED_MODEL: ${EMBED_MODEL:-gemini-embedding-001}
     # Sin publicar puerto: solo el backend la alcanza por la red interna
     # (http://ai-python:8000). Exponerla sería un proxy Groq sin auth.
     expose:
       - "8000"
-    volumes:
-      - fastembed_models:/models
 
   frontend:
     build:
@@ -102,4 +102,3 @@ services:
 
 volumes:
   postgres_data:
-  fastembed_models:

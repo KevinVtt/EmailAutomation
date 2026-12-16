@@ -11,7 +11,7 @@ router = APIRouter()
 
 @router.post("", response_model=EmbedResponse)
 def embed(request: EmbedRequest):
-    # def y no async: el modelo local es CPU-bound (igual que /extract).
+    # def y no async: el cliente HTTP es síncrono (y el modo local es CPU-bound); FastAPI lo corre en un hilo.
     if not request.texts or any(len(t) > 8000 for t in request.texts):
         raise HTTPException(status_code=400, detail="texts vacío o demasiado largo")
     try:

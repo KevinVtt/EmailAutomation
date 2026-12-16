@@ -357,7 +357,7 @@ Configuración mínima para un deploy gratuito separado por servicio:
 |-------|------------|-----------|
 | Frontend | Vercel | `VITE_API_URL` y `VITE_WS_URL` = URL del backend |
 | Backend | Render (Docker) | `POSTGRES_*`, `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY`, `GOOGLE_*`, `FRONTEND_URL`, `AI_SERVICE_URL` |
-| IA | Render (Docker) | `AI_API_KEY`, `AI_MODEL`, **`AI_INTERNAL_TOKEN`** (= el mismo valor que en el backend; sin él toda ruta de IA responde 503) |
+| IA | Render (Docker) | `AI_API_KEY`, `AI_MODEL`, **`AI_INTERNAL_TOKEN`** (= el mismo valor que en el backend; sin él toda ruta de IA responde 503), **`EMBED_API_KEY`** (clave gratuita de Google AI Studio) |
 | PostgreSQL | Neon | Aplicar los `.sql` de `infrastructure/postgres/init/` |
 
 En Google Cloud, el redirect pasa a `https://<frontend>/auth/callback`, y `FRONTEND_URL` debe ser
@@ -367,6 +367,20 @@ En Google Cloud, el redirect pasa a `https://<frontend>/auth/callback`, y `FRONT
 > `index.html`: el login queda en "Autenticando..." y las listas salen vacías. Además, una base ya
 > existente necesita `03-sent-messages.sql` y `04-attachments.sql` a mano (los `init` solo corren con
 > un volumen nuevo).
+
+### Embeddings y los 512 MB de Render
+
+El servicio de IA ya no carga el modelo de embeddings en memoria: los pide a la API gratuita de
+Gemini (`gemini-embedding-001`, recortado a 384 dimensiones) y usa ~50-100 MB de RAM, así que entra
+en el plan free de Render. Para volver al modelo local (`EMBED_PROVIDER=local`, ~500 MB) hay que
+construir la imagen con `--build-arg LOCAL_EMBEDDINGS=true`.
+
+Al cambiar de modelo, los vectores viejos no sirven: vaciá la tabla una vez y el backend los
+regenera solo en las próximas sincronizaciones (`indexPending`):
+
+```sql
+TRUNCATE email_chunk;
+```
 
 Si preferís un solo servidor, el `docker-compose.yml` ya levanta todo junto y el nginx del frontend
 hace de proxy para `/api` y `/ws`.

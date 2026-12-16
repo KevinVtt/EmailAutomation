@@ -1,0 +1,3 @@
+# Solo para EMBED_PROVIDER=local: modelo de embeddings en memoria (~500 MB de RAM).
+-r requirements.txt
+fastembed>=0.9.0
