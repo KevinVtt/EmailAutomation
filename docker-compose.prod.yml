@@ -67,6 +67,9 @@ services:
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-EmailFilter AI}
+      # Render Free bloquea SMTP: con BREVO_API_KEY los avisos salen por HTTPS (tiene prioridad sobre MAIL_HOST).
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
       # El email del superadmin es obligatorio en prod: se fuerza ADMIN/aprobado/activo.
       SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:?define SUPERADMIN_EMAIL en .env}
       # Vacío = desactiva el login local por contraseña; usá el login con Google.

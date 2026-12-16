@@ -29,6 +29,10 @@ spring:
           auth: true
           starttls:
             enable: true
+          # Sin timeouts, un SMTP bloqueado (Render Free) colgaba el hilo para siempre.
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
 
 app:
   # Vacío = nadie es superadmin hasta setear SUPERADMIN_EMAIL.
@@ -37,6 +41,9 @@ app:
   superadmin-password: ${SUPERADMIN_PASSWORD:}
   mail:
     from: ${MAIL_FROM:}
+    from-name: ${MAIL_FROM_NAME:EmailFilter AI}
+    # Render Free bloquea SMTP: en producción los avisos salen por la API HTTP de Brevo.
+    brevo-api-key: ${BREVO_API_KEY:}
 
 # El mail es opcional: sin MAIL_HOST no hay servidor SMTP y el health check de mail
 # marcaba la app como DOWN aunque la base estuviera bien.
